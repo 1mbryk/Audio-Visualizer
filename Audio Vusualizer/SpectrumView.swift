@@ -26,6 +26,7 @@ struct SpectrumView: View {
     @AppStorage(SpectrumSettings.barWidth) private var barWidthSetting = SpectrumSettings.defaultBarWidth
     @AppStorage(SpectrumSettings.rangeDB) private var rangeDB = SpectrumSettings.defaultRangeDB
     @AppStorage(SpectrumSettings.smoothing) private var smoothing = SpectrumSettings.defaultSmoothing
+    @AppStorage(SpectrumSettings.frequencyScale) private var frequencyScale = FrequencyScale.log
     @State private var state = SpectrumState()
 
     private var barWidth: CGFloat { CGFloat(barWidthSetting) }
@@ -83,11 +84,14 @@ struct SpectrumView: View {
                 let down: [Float]
                 if stereo {
                     // Left channel above the centre line, right channel below.
-                    up = state.analyzer.bands(state.analyzer.power(of: samples.left), count: count, sampleRate: rate)
-                    down = state.analyzer.bands(state.analyzer.power(of: samples.right), count: count, sampleRate: rate)
+                    up = state.analyzer.bands(state.analyzer.power(of: samples.left), count: count, sampleRate: rate,
+                                              scale: frequencyScale)
+                    down = state.analyzer.bands(state.analyzer.power(of: samples.right), count: count, sampleRate: rate,
+                                              scale: frequencyScale)
                 } else {
                     let mono = zip(samples.left, samples.right).map { ($0 + $1) / 2 }
-                    up = state.analyzer.bands(state.analyzer.power(of: mono), count: count, sampleRate: rate)
+                    up = state.analyzer.bands(state.analyzer.power(of: mono), count: count, sampleRate: rate,
+                                              scale: frequencyScale)
                     down = up
                 }
                 // Auto level: the strongest bands reach the top, `range` dB below is the bottom.

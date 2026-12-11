@@ -9,6 +9,31 @@
 import Accelerate
 import Foundation
 
+/// How band edges are spread across the frequency range.
+enum FrequencyScale: String, CaseIterable, Identifiable {
+    /// Equal width per octave: every octave gets the same number of bands.
+    case log
+    /// Mel scale (m = 2595·log10(1 + f/700)): close to linear below ~1 kHz and
+    /// logarithmic above, following how pitch is perceived.
+    case mel
+
+    var id: String { rawValue }
+
+    func toScale(_ hz: Double) -> Double {
+        switch self {
+        case .log: log2(hz)
+        case .mel: 2595 * log10(1 + hz / 700)
+        }
+    }
+
+    func toHz(_ value: Double) -> Double {
+        switch self {
+        case .log: pow(2, value)
+        case .mel: 700 * (pow(10, value / 2595) - 1)
+        }
+    }
+}
+
 final class SpectrumAnalyzer {
     /// FFT length: 4096 samples ≈ 93 ms at 44.1 kHz, ~11 Hz per bin.
     let size: Int
@@ -54,17 +79,18 @@ final class SpectrumAnalyzer {
         return power
     }
 
-    /// Level in dB of `count` log-spaced bands from `minHz` to `maxHz`.
+    /// Level in dB of `count` bands from `minHz` to `maxHz`, evenly spaced on `scale`.
     /// Narrow low bands, narrower than one bin, interpolate between bins.
     /// `tilt` dB per octave (relative to 1 kHz) offsets music's natural bass-heavy slope.
     func bands(_ power: [Float], count: Int, sampleRate: Double,
-               minHz: Double = 30, maxHz: Double = 16_000, tilt: Double = 3) -> [Float] {
+               minHz: Double = 30, maxHz: Double = 16_000, tilt: Double = 3,
+               scale: FrequencyScale = .log) -> [Float] {
         let top = min(maxHz, sampleRate / 2 * 0.98)
         let binHz = sampleRate / Double(size)
-        let ratio = top / minHz
+        let lo = scale.toScale(minHz), span = scale.toScale(top) - lo
+        let edges = (0...count).map { scale.toHz(lo + span * Double($0) / Double(count)) }
         return (0..<count).map { i in
-            let f0 = minHz * pow(ratio, Double(i) / Double(count))
-            let f1 = minHz * pow(ratio, Double(i + 1) / Double(count))
+            let f0 = edges[i], f1 = edges[i + 1]
             let k0 = f0 / binHz, k1 = f1 / binHz
             var p: Float
             if k1 - k0 < 1 {

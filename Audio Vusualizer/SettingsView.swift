@@ -93,6 +93,8 @@ enum SpectrumSettings {
     static let smoothing = "spectrum.smoothing"
     /// Left channel above the centre line, right channel below.
     static let stereo = "spectrum.stereo"
+    /// `FrequencyScale` raw value: logarithmic or mel.
+    static let frequencyScale = "spectrum.frequencyScale"
 
     static let defaultBarWidth = 4.0
     static let defaultRangeDB = 36.0
@@ -135,6 +137,7 @@ struct SettingsView: View {
     @AppStorage(SpectrumSettings.rangeDB) private var specRange = SpectrumSettings.defaultRangeDB
     @AppStorage(SpectrumSettings.smoothing) private var specSmoothing = SpectrumSettings.defaultSmoothing
     @AppStorage(SpectrumSettings.stereo) private var specStereo = false
+    @AppStorage(SpectrumSettings.frequencyScale) private var specScale = FrequencyScale.log
     @AppStorage(BarPalette.Keys("waveform").style) private var waveColorStyle = BarColorStyle.gradient
     @AppStorage(BarPalette.Keys("waveform").center) private var waveColorCenter = BarPalette.defaultCenter
     @AppStorage(BarPalette.Keys("waveform").edge) private var waveColorEdge = BarPalette.defaultEdge
@@ -295,6 +298,16 @@ struct SettingsView: View {
                    text: specRange.formatted(.number.precision(.fractionLength(0))) + " дБ")
             slider("Плавность спада", value: $specSmoothing, in: 0...0.95,
                    text: (specSmoothing * 100).formatted(.number.precision(.fractionLength(0))) + " %")
+            Picker(selection: $specScale) {
+                Text("Логарифмическая").tag(FrequencyScale.log)
+                Text("Мел").tag(FrequencyScale.mel)
+            } label: {
+                Text("Шкала частот")
+                Text(specScale == .log
+                     ? "Каждой октаве — одинаковая ширина."
+                     : "Как слышит ухо: до ~1 кГц почти линейно, выше — логарифмически. Средним и высоким достаётся больше места.")
+            }
+            .pickerStyle(.segmented)
             channelsPicker($specStereo)
             colorRows(style: $specColorStyle, center: $specColorCenter, edge: $specColorEdge,
                       rightCenter: $specColorRightCenter, rightEdge: $specColorRightEdge, stereo: specStereo)
@@ -304,6 +317,7 @@ struct SettingsView: View {
                             && specRange == SpectrumSettings.defaultRangeDB
                             && specSmoothing == SpectrumSettings.defaultSmoothing
                             && !specStereo
+                            && specScale == .log
                             && (isDefaultPalette(specColorStyle, specColorCenter, specColorEdge,
                                                  specColorRightCenter, specColorRightEdge))) {
                 specColorStyle = .gradient
@@ -315,9 +329,10 @@ struct SettingsView: View {
                 specRange = SpectrumSettings.defaultRangeDB
                 specSmoothing = SpectrumSettings.defaultSmoothing
                 specStereo = false
+                specScale = .log
             }
         } footer: {
-            Text("Басы слева, высокие справа (30 Гц – 16 кГц, логарифмическая шкала). Уровень подстраивается под трек.")
+            Text("Басы слева, высокие справа (30 Гц – 16 кГц). Уровень подстраивается под трек.")
                 .font(.footnote)
                 .foregroundStyle(.secondary)
         }
